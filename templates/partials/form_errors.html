@@ -1,0 +1,7 @@
+{% comment %}Non-field errors for a form. Usage: {% include "partials/form_errors.html" with form=form %}{% endcomment %}
+{% if form.non_field_errors %}
+  <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+    <i class="bi bi-x-circle-fill mt-1"></i>
+    <div>{% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>
+  </div>
+{% endif %}

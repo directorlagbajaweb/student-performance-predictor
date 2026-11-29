@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Student Sign Up | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="page-header">
+      <h1 class="h3"><i class="bi bi-backpack text-primary me-2"></i>Student Sign Up</h1>
+      <p class="subtitle">Fill in your details. Your academic information is used to predict your performance.</p>
+    </div>
+    <div class="card p-4">
+      {% include "partials/form_errors.html" with form=form %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for title, fields in form.sections %}
+          <h2 class="form-section-title {% if not forloop.first %}mt-4{% endif %}">{{ title }}</h2>
+          <div class="row g-3">
+            {% for field in fields %}
+              <div class="col-md-6">{% include "partials/form_field.html" with field=field %}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary mt-4 px-4"><i class="bi bi-person-check me-1"></i> Create account</button>
+      </form>
+    </div>
+    <p class="text-muted small mt-3">Already have an account? <a href="{% url 'login' %}">Login</a></p>
+  </div>
+</div>
+{% endblock %}

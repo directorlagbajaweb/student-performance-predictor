@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Session expired | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card error-page">
+      <div class="error-code mb-2"><i class="bi bi-clock-history"></i></div>
+      <h1 class="h4">Your session has expired</h1>
+      <p class="text-muted mb-4">This can happen if you logged in or out in another tab, or left the page open for a long time.</p>
+      <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+        <a href="{{ back_url }}" class="btn btn-primary"><i class="bi bi-arrow-clockwise me-1"></i> Go back and try again</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'dashboard' %}" class="btn btn-outline-primary"><i class="bi bi-speedometer2 me-1"></i> Go to my dashboard</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-outline-primary"><i class="bi bi-box-arrow-in-right me-1"></i> Log in</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% comment %}
+Category badge. Usage:
+  {% include "predictions/partials/category_badge.html" with category=prediction.predicted_category extra_class="fs-5" %}
+{% endcomment %}<span class="badge {% if category == 'Pass' %}bg-success{% elif category == 'At Risk' %}bg-warning text-dark{% elif category == 'Fail' %}bg-danger{% else %}bg-secondary{% endif %}{% if extra_class %} {{ extra_class }}{% endif %}">{{ category|default:"No prediction" }}</span>

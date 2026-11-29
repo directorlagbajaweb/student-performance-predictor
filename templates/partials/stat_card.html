@@ -1,0 +1,8 @@
+{% comment %}Summary card. Usage: {% include "partials/stat_card.html" with label="Pass" value=count icon="check-circle" tone="success" %}{% endcomment %}
+<div class="card stat-card">
+  <span class="stat-icon{% if tone %} tone-{{ tone }}{% endif %}"><i class="bi bi-{{ icon }}"></i></span>
+  <div>
+    <div class="stat-label">{{ label }}</div>
+    <div class="stat-value">{{ value }}</div>
+  </div>
+</div>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Lecturer Sign Up | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="page-header">
+      <h1 class="h3"><i class="bi bi-person-workspace text-primary me-2"></i>Lecturer Sign Up</h1>
+      <p class="subtitle">Lecturer accounts must be approved by an admin before you can log in.</p>
+    </div>
+    <div class="card p-4">
+      {% include "partials/form_errors.html" with form=form %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          {% for field in form %}
+            <div class="col-md-6">{% include "partials/form_field.html" with field=field %}</div>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary mt-4 px-4"><i class="bi bi-person-check me-1"></i> Create account</button>
+      </form>
+    </div>
+    <p class="text-muted small mt-3">Already have an account? <a href="{% url 'login' %}">Login</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+  <div>
+    <h1 class="h3">Welcome, {{ user.get_full_name|default:user.username }}</h1>
+    {% if profile %}<p class="subtitle"><i class="bi bi-person-badge me-1"></i>{{ profile.matric_number }} · {{ profile.department }} · {{ profile.get_level_display }}</p>{% endif %}
+  </div>
+  {% if profile %}
+    <a href="{% url 'update_student_details' %}" class="btn btn-outline-primary" data-tour="update-details">
+      <i class="bi bi-pencil-square me-1"></i> Update my details
+    </a>
+  {% endif %}
+</div>
+
+{% if profile and not latest %}
+  <div class="card p-4">
+    <div class="empty-state">
+      <i class="bi bi-graph-up-arrow"></i>
+      <h2 class="h5 text-body">You don't have a prediction yet</h2>
+      <p class="mb-3">Generate a prediction of your final result based on your current details.</p>
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-magic me-1"></i> Get my prediction</button>
+      </form>
+    </div>
+  </div>
+{% elif latest %}
+  <div class="row g-4">
+    <!-- Prediction card -->
+    <div class="col-lg-7">
+      <div class="card p-4 h-100" data-tour="prediction">
+        <h2 class="card-title-sm mb-3"><i class="bi bi-bullseye me-1"></i> Your latest prediction</h2>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <div class="score-display">{{ latest.predicted_score|floatformat:1 }}%</div>
+          {% include "predictions/partials/category_badge.html" with category=latest.predicted_category extra_class="fs-5" %}
+        </div>
+        <div class="row mt-4 g-3">
+          <div class="col-sm-6">
+            <div class="stat-label"><i class="bi bi-shield-check me-1"></i>Confidence</div>
+            <div class="fw-semibold">{{ latest.confidence|floatformat:1 }}%</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="stat-label"><i class="bi bi-calendar-event me-1"></i>Predicted on</div>
+            <div class="fw-semibold">{{ latest.created_at|date:"j M Y, H:i" }}</div>
+          </div>
+        </div>
+        <p class="small text-muted mt-4 mb-0" data-tour="bands">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>Pass</strong> = 60% and above · <strong>At Risk</strong> = 50–59% · <strong>Fail</strong> = below 50%
+        </p>
+      </div>
+    </div>
+
+    <!-- My details -->
+    <div class="col-lg-5">
+      <div class="card p-4 h-100">
+        <h2 class="card-title-sm mb-3"><i class="bi bi-person-lines-fill me-1"></i> My details</h2>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item d-flex justify-content-between px-0"><span>Test 1 score</span><strong>{{ profile.test1_score|floatformat:1 }}%</strong></li>
+          <li class="list-group-item d-flex justify-content-between px-0"><span>Test 2 score</span><strong>{{ profile.test2_score|floatformat:1 }}%</strong></li>
+          <li class="list-group-item d-flex justify-content-between px-0"><span>Classes missed</span><strong>{{ profile.absences }}</strong></li>
+          <li class="list-group-item d-flex justify-content-between px-0 gap-3"><span>Weekly study time</span><strong class="text-end">{{ profile.get_studytime_display }}</strong></li>
+          <li class="list-group-item d-flex justify-content-between px-0"><span>Past failed courses</span><strong>{{ profile.get_failures_display }}</strong></li>
+        </ul>
+      </div>
+    </div>
+
+    {% include "predictions/partials/factor_cards.html" %}
+
+    <!-- Charts -->
+    <div class="col-lg-7">
+      <div class="card p-4 h-100" data-tour="history-chart">
+        <h2 class="section-title"><i class="bi bi-graph-up"></i>Predicted score history</h2>
+        <div class="chart-box">
+          <canvas id="historyChart" aria-label="Line chart of predicted score over time" role="img"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-4 h-100" data-tour="comparison-chart">
+        <h2 class="section-title"><i class="bi bi-bar-chart"></i>You vs class average</h2>
+        <div class="chart-box">
+          <canvas id="comparisonChart" aria-label="Bar chart comparing your predicted score with the class average" role="img"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{ history_data|json_script:"history-data" }}
+  {{ comparison_data|json_script:"comparison-data" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if profile %}{% include "partials/tour.html" with role="student" %}{% endif %}
+{% if latest %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const history = JSON.parse(document.getElementById("history-data").textContent);
+    const comparison = JSON.parse(document.getElementById("comparison-data").textContent);
+    const percentAxis = {
+      min: 0,
+      max: 100,
+      ticks: { callback: (value) => value + "%" },
+    };
+
+    new Chart(document.getElementById("historyChart"), {
+      type: "line",
+      data: {
+        labels: history.labels,
+        datasets: [{
+          label: "Predicted score (%)",
+          data: history.scores,
+          borderColor: "#1e3a8a",
+          backgroundColor: "rgba(30, 58, 138, 0.1)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 4,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { y: percentAxis },
+        plugins: { legend: { display: false } },
+      },
+    });
+
+    const hasAverage = comparison.class_average !== null;
+    new Chart(document.getElementById("comparisonChart"), {
+      type: "bar",
+      data: {
+        labels: hasAverage ? ["You", "Class average"] : ["You"],
+        datasets: [{
+          label: "Predicted score (%)",
+          data: hasAverage ? [comparison.you, comparison.class_average] : [comparison.you],
+          backgroundColor: ["#1e3a8a", "#adb5bd"],
+          borderRadius: 6,
+          maxBarThickness: 80,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { y: percentAxis },
+        plugins: { legend: { display: false } },
+      },
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

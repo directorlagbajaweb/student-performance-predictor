@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Lecturer Dashboard | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="h3">Welcome, {{ user.get_full_name|default:user.username }}</h1>
+  <p class="subtitle"><i class="bi bi-building me-1"></i>
+    {% if selected.department and selected.department != all_departments %}Showing students in {{ selected.department }}.{% else %}Showing students in all departments.{% endif %}
+  </p>
+</div>
+
+<!-- Summary cards -->
+<div class="row g-3 mb-4" data-tour="summary">
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="Total students" value=summary.total icon="people" %}</div>
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="Pass" value=summary.passed icon="check-circle" tone="success" %}</div>
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="At Risk" value=summary.at_risk icon="exclamation-triangle" tone="warning" %}</div>
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="Fail" value=summary.failed icon="x-circle" tone="danger" %}</div>
+  <div class="col-12 col-md">{% include "partials/stat_card.html" with label="No prediction yet" value=summary.no_prediction icon="hourglass-split" tone="secondary" %}</div>
+</div>
+
+<div class="row g-4">
+  <!-- Category breakdown -->
+  <div class="col-lg-4">
+    <div class="card p-4 h-100" data-tour="category-chart">
+      <h2 class="section-title"><i class="bi bi-pie-chart"></i>Category breakdown</h2>
+      {% if summary.total %}
+        <div class="chart-box">
+          <canvas id="categoryChart" aria-label="Doughnut chart of students by predicted category" role="img"></canvas>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="pie-chart" message="No students match these filters yet." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="col-lg-8">
+    <div class="card p-4 h-100" data-tour="filters">
+      <h2 class="section-title"><i class="bi bi-funnel"></i>Filter students</h2>
+      <form method="get" class="row g-3">
+        <div class="col-md-6">
+          <label for="department" class="form-label">Department</label>
+          <select name="department" id="department" class="form-select">
+            <option value="{{ all_departments }}" {% if selected.department == all_departments %}selected{% endif %}>All departments</option>
+            {% for dept in departments %}
+              <option value="{{ dept }}" {% if selected.department|lower == dept|lower %}selected{% endif %}>{{ dept }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="level" class="form-label">Level</label>
+          <select name="level" id="level" class="form-select">
+            <option value="">All levels</option>
+            {% for value, label in levels %}
+              <option value="{{ value }}" {% if selected.level == value|stringformat:"d" %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="category" class="form-label">Category</label>
+          <select name="category" id="category" class="form-select">
+            <option value="">All categories</option>
+            {% for value, label in categories %}
+              <option value="{{ value }}" {% if selected.category == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+            <option value="{{ no_prediction }}" {% if selected.category == no_prediction %}selected{% endif %}>No prediction yet</option>
+          </select>
+        </div>
+        <div class="col-md-9">
+          <label for="q" class="form-label">Search</label>
+          <input type="search" name="q" id="q" value="{{ selected.q }}" class="form-control" placeholder="Name or matric number">
+        </div>
+        <div class="col-md-3 d-flex align-items-end gap-2">
+          <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i> Apply</button>
+          <a href="{% url 'lecturer_dashboard' %}" class="btn btn-outline-secondary" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i><span class="visually-hidden">Reset</span></a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Students table -->
+  <div class="col-12">
+    <div class="card p-4" data-tour="students-table">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="section-title mb-0"><i class="bi bi-people"></i>Students</h2>
+        <span class="text-muted small">{{ page.paginator.count }} student{{ page.paginator.count|pluralize }}</span>
+      </div>
+      {% if page.object_list %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Matric number</th>
+                <th>Department</th>
+                <th>Level</th>
+                <th class="text-end">Predicted score</th>
+                <th>Category</th>
+                <th>Last prediction</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for student in page.object_list %}
+                <tr class="{% if student.latest_category == 'Fail' %}table-danger{% elif student.latest_category == 'At Risk' %}table-warning{% endif %}">
+                  <td class="text-nowrap">{{ student.user.get_full_name|default:student.user.username }}</td>
+                  <td>{{ student.matric_number }}</td>
+                  <td>{{ student.department }}</td>
+                  <td>{{ student.level }}</td>
+                  <td class="text-end">{% if student.latest_score is not None %}{{ student.latest_score|floatformat:1 }}%{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                  <td>{% include "predictions/partials/category_badge.html" with category=student.latest_category %}</td>
+                  <td class="text-nowrap">{% if student.latest_date %}{{ student.latest_date|date:"j M Y" }}{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                  <td class="text-end">
+                    <a href="{% url 'lecturer_student_detail' student.pk %}{% if back_query %}?back={{ back_query|urlencode:'' }}{% endif %}" class="btn btn-sm btn-outline-primary text-nowrap"{% if forloop.first %} data-tour="view-button"{% endif %}><i class="bi bi-eye me-1"></i>View</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% include "partials/pagination.html" with page=page label="Student pages" %}
+      {% else %}
+        {% include "partials/empty_state.html" with icon="search" message="No students match these filters. Try another department or clear the search." %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{{ chart_data|json_script:"category-data" }}
+{% endblock %}
+
+{% block extra_js %}
+{% include "partials/tour.html" with role="lecturer" %}
+{% if summary.total %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const data = JSON.parse(document.getElementById("category-data").textContent);
+    new Chart(document.getElementById("categoryChart"), {
+      type: "doughnut",
+      data: {
+        labels: data.labels,
+        datasets: [{
+          data: data.counts,
+          backgroundColor: ["#198754", "#ffc107", "#dc3545", "#adb5bd"],
+          borderWidth: 2,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } },
+      },
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block title %}Model Management | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<a href="{% url 'admin_dashboard' %}" class="back-link"><i class="bi bi-arrow-left"></i> Admin dashboard</a>
+<div class="page-header">
+  <h1 class="h3"><i class="bi bi-cpu text-primary me-2"></i>Model management</h1>
+  <p class="subtitle">See how the model performs, add training data and retrain.</p>
+</div>
+
+<div class="row g-4">
+  <!-- Active model -->
+  <div class="col-lg-5">
+    <div class="card p-4 h-100">
+      {% if card %}
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <h2 class="section-title mb-0"><i class="bi bi-cpu"></i>{{ card.title }}</h2>
+          <span class="badge bg-success"><i class="bi bi-lightning-charge-fill me-1"></i>In use</span>
+        </div>
+        <dl class="row mb-0">
+          <dt class="col-sm-5 text-muted fw-normal">Classifier</dt>
+          <dd class="col-sm-7">{{ card.classifier }}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Regressor</dt>
+          <dd class="col-sm-7">{{ card.regressor }}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Accuracy</dt>
+          <dd class="col-sm-7">{% if card.accuracy_pct is not None %}{{ card.accuracy_pct|floatformat:1 }}%{% else %}–{% endif %}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">MAE</dt>
+          <dd class="col-sm-7">{% if card.mae is not None %}{{ card.mae|floatformat:2 }} <span class="text-muted small">(0–20 scale)</span>{% else %}–{% endif %}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">R²</dt>
+          <dd class="col-sm-7">{% if card.r2 is not None %}{{ card.r2|floatformat:3 }}{% else %}–{% endif %}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Rows used</dt>
+          <dd class="col-sm-7">{{ card.rows_used|default:"–" }}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Trained on</dt>
+          <dd class="col-sm-7">{{ card.trained_on|date:"j M Y, H:i" }}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Trained by</dt>
+          <dd class="col-sm-7 mb-0">{% if card.trained_by %}{{ card.trained_by.get_full_name|default:card.trained_by.username }}{% else %}–{% endif %}</dd>
+        </dl>
+        {% if card.notes %}<p class="small text-muted mt-3 mb-0">{{ card.notes }}</p>{% endif %}
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-cpu"></i>
+          <h2 class="h5 text-body">No model found</h2>
+          <p>There is no training run and ml/model_info.json could not be read. Retrain to create a model.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Model comparison -->
+  <div class="col-lg-7">
+    <div class="card p-4 h-100">
+      <h2 class="section-title"><i class="bi bi-trophy"></i>Model comparison</h2>
+      {% if classifier_rows or regressor_rows %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-3">
+            <thead><tr><th>Classifier</th><th class="text-end">Accuracy</th></tr></thead>
+            <tbody>
+              {% for row in classifier_rows %}
+                <tr class="{% if row.is_best %}table-success fw-semibold{% endif %}">
+                  <td>{{ row.name }}{% if row.is_best %} <span class="badge bg-success ms-1">Chosen</span>{% endif %}</td>
+                  <td class="text-end">{{ row.accuracy_pct|floatformat:1 }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Regressor</th><th class="text-end">MAE (0–20)</th><th class="text-end">R²</th></tr></thead>
+            <tbody>
+              {% for row in regressor_rows %}
+                <tr class="{% if row.is_best %}table-success fw-semibold{% endif %}">
+                  <td>{{ row.name }}{% if row.is_best %} <span class="badge bg-success ms-1">Chosen</span>{% endif %}</td>
+                  <td class="text-end">{{ row.mae|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.r2|floatformat:3 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small text-muted mt-2 mb-0">The classifier with the highest accuracy and the regressor with the lowest MAE are chosen.</p>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="table" message="No model results available yet." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Feature importance -->
+  <div class="col-lg-7">
+    <div class="card p-4 h-100">
+      <h2 class="section-title"><i class="bi bi-sliders"></i>Feature importance <span class="text-muted small fw-normal">(Random Forest classifier)</span></h2>
+      {% if has_importance %}
+        <div class="chart-box chart-tall">
+          <canvas id="importanceChart" aria-label="Horizontal bar chart of feature importance" role="img"></canvas>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="sliders" message="No feature importance available yet." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Retrain -->
+  <div class="col-lg-5">
+    <div class="card p-4 h-100">
+      <h2 class="section-title mb-1"><i class="bi bi-arrow-repeat"></i>Retrain the model</h2>
+      <p class="text-muted small mb-3">Trains on data/student-por.csv plus the options below. The new model becomes active straight away.</p>
+      <form method="post" action="{% url 'retrain_model' %}" id="retrainForm">
+        {% csrf_token %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="include_real_results" id="include_real_results" {% if real_results_count %}checked{% endif %}>
+          <label class="form-check-label" for="include_real_results">
+            Include real results entered by lecturers
+            <span class="text-muted small d-block">{{ real_results_count }} result{{ real_results_count|pluralize }} available</span>
+          </label>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="include_uploads" id="include_uploads" checked>
+          <label class="form-check-label" for="include_uploads">
+            Include uploaded datasets
+            <span class="text-muted small d-block">{{ included_uploads_count }} dataset{{ included_uploads_count|pluralize }} included ({{ included_upload_rows }} row{{ included_upload_rows|pluralize }})</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary" id="retrainButton">
+          <i class="bi bi-arrow-repeat me-1"></i> Retrain
+        </button>
+      </form>
+
+      <hr class="my-4">
+
+      <h2 class="section-title mb-2"><i class="bi bi-upload"></i>Upload a dataset</h2>
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% for field in upload_form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}" class="form-label visually-hidden">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}
+              <div class="alert alert-danger small mt-2 mb-0 d-flex align-items-start gap-2">
+                <i class="bi bi-x-circle-fill mt-1"></i>
+                <ul class="mb-0 ps-3">
+                  {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-upload me-1"></i> Upload</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Uploaded datasets -->
+  <div class="col-12">
+    <div class="card p-4">
+      <h2 class="section-title"><i class="bi bi-database"></i>Uploaded datasets</h2>
+      {% if uploads %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th class="text-end">Rows</th>
+                <th>Uploaded by</th>
+                <th>Date</th>
+                <th>Included</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for upload in uploads %}
+                <tr class="{% if not upload.is_included %}text-muted{% endif %}">
+                  <td>{{ upload.name }}</td>
+                  <td class="text-end">{{ upload.row_count }}</td>
+                  <td>{% if upload.uploaded_by %}{{ upload.uploaded_by.get_full_name|default:upload.uploaded_by.username }}{% else %}–{% endif %}</td>
+                  <td class="text-nowrap">{{ upload.created_at|date:"j M Y, H:i" }}</td>
+                  <td>
+                    <form method="post" action="{% url 'toggle_dataset' upload.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      {% if upload.is_included %}
+                        <button type="submit" class="btn btn-sm btn-success text-nowrap" title="Click to exclude"><i class="bi bi-check-circle me-1"></i>Included</button>
+                      {% else %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap" title="Click to include"><i class="bi bi-circle me-1"></i>Excluded</button>
+                      {% endif %}
+                    </form>
+                  </td>
+                  <td class="text-end">
+                    <a href="{% url 'delete_dataset' upload.pk %}" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-trash me-1"></i>Delete</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="database-add" message="No datasets uploaded yet. Upload a CSV above to add training data." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Training history -->
+  <div class="col-12">
+    <div class="card p-4">
+      <h2 class="section-title"><i class="bi bi-clock-history"></i>Training history</h2>
+      {% if runs %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Trained by</th>
+                <th>Models</th>
+                <th class="text-end">Accuracy</th>
+                <th class="text-end">MAE (0–20)</th>
+                <th class="text-end">R²</th>
+                <th class="text-end">Rows</th>
+                <th>Real results</th>
+                <th class="text-end">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for run in runs %}
+                <tr class="{% if run.is_active %}table-success{% endif %}">
+                  <td class="text-nowrap">{{ run.created_at|date:"j M Y, H:i" }}</td>
+                  <td>{% if run.trained_by %}{{ run.trained_by.get_full_name|default:run.trained_by.username }}{% else %}–{% endif %}</td>
+                  <td class="small">{{ run.classifier_name }}<br><span class="text-muted">{{ run.regressor_name }}</span></td>
+                  <td class="text-end">{{ run.accuracy_pct|floatformat:1 }}%</td>
+                  <td class="text-end">{{ run.mae|floatformat:3 }}</td>
+                  <td class="text-end">{{ run.r2|floatformat:3 }}</td>
+                  <td class="text-end">{{ run.rows_used }}</td>
+                  <td>{% if run.includes_real_results %}Yes{% else %}No{% endif %}</td>
+                  <td class="text-end">
+                    {% if run.is_active %}
+                      <span class="badge bg-success">Active</span>
+                    {% elif run.has_files %}
+                      <form method="post" action="{% url 'activate_training_run' run.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-arrow-counterclockwise me-1"></i>Activate</button>
+                      </form>
+                    {% else %}
+                      <span class="text-muted small">No saved model</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="clock-history" message="The model hasn't been retrained yet. The initial model from the training script is in use." %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{{ importance_data|json_script:"importance-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Training takes a few seconds: disable the button so it isn't submitted twice.
+  document.getElementById("retrainForm").addEventListener("submit", function () {
+    const button = document.getElementById("retrainButton");
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Training…';
+  });
+</script>
+{% if has_importance %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const data = JSON.parse(document.getElementById("importance-data").textContent);
+    new Chart(document.getElementById("importanceChart"), {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: "Importance",
+          data: data.values,
+          backgroundColor: "#1e3a8a",
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true } },
+      },
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

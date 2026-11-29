@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+Shared layout for the welcome slides. Child templates fill:
+  skip_url  - where Skip goes (the signup form)
+  slides    - <section class="onboarding-slide" data-slide> elements; the first one gets "is-active"
+{% endcomment %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-8">
+    <div class="card onboarding" data-onboarding>
+      <div class="onboarding-header">
+        <div class="progress onboarding-progress" role="progressbar" aria-label="Introduction progress" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" data-progress></div>
+        </div>
+        <div class="onboarding-dots" data-dots></div>
+      </div>
+
+      <div class="onboarding-viewport" data-viewport aria-live="polite">
+        {% block slides %}{% endblock %}
+      </div>
+
+      <div class="onboarding-nav">
+        <button type="button" class="btn btn-outline-secondary" data-back hidden>
+          <i class="bi bi-arrow-left me-1"></i> Back
+        </button>
+        <a href="{% block skip_url %}{% endblock %}" class="btn btn-link text-muted ms-auto" data-skip>Skip</a>
+        <button type="button" class="btn btn-primary px-4" data-next>
+          Next <i class="bi bi-arrow-right ms-1"></i>
+        </button>
+      </div>
+    </div>
+
+    <p class="text-center text-muted small mt-3 mb-0">
+      Already have an account? <a href="{% url 'login' %}">Log in</a> ·
+      <a href="{% url 'get_started' %}">Choose a different role</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/onboarding.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<section class="hero mb-5">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-7">
+      <span class="badge rounded-pill text-bg-light text-primary mb-3"><i class="bi bi-stars me-1"></i> Machine-learning powered</span>
+      <h1 class="display-5 mb-3">Know where every student is heading, early.</h1>
+      <p class="lead mb-4">
+        Student Performance Predictor estimates each student's final result from their test scores,
+        study habits and background. Students see what is helping or holding them back, and lecturers
+        can spot students who need support while there is still time to help.
+      </p>
+      <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
+        <a href="{% url 'get_started' %}" class="btn btn-light btn-lg px-4 text-nowrap"><i class="bi bi-rocket-takeoff me-1"></i> Get started</a>
+        <a href="{% url 'login' %}" class="btn btn-outline-light btn-lg px-4 text-nowrap"><i class="bi bi-box-arrow-in-right me-1"></i> Login</a>
+      </div>
+    </div>
+    <div class="col-lg-5 d-none d-lg-block text-center">
+      <i class="bi bi-graph-up-arrow" style="font-size: 9rem; opacity: 0.9;"></i>
+    </div>
+  </div>
+</section>
+
+<section class="row g-4">
+  <div class="col-md-4">
+    <div class="card p-4 h-100">
+      <span class="feature-icon"><i class="bi bi-bullseye"></i></span>
+      <h2 class="h5">Predict performance</h2>
+      <p class="text-muted mb-0">Each student gets a predicted final score with a Pass, At Risk or Fail category, a confidence level and the factors that matter most.</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4 h-100">
+      <span class="feature-icon"><i class="bi bi-exclamation-triangle"></i></span>
+      <h2 class="h5">Identify at-risk students</h2>
+      <p class="text-muted mb-0">Lecturers see their students ranked by risk, with filters by department, level and category, so support goes where it is needed first.</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4 h-100">
+      <span class="feature-icon"><i class="bi bi-arrow-repeat"></i></span>
+      <h2 class="h5">Improve with real results</h2>
+      <p class="text-muted mb-0">Final results entered by lecturers are compared with predictions and can be used to retrain the model, so it gets better every session.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

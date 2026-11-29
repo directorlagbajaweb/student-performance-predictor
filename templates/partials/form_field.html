@@ -1,0 +1,5 @@
+{% comment %}One form field with label, help text and errors. Usage: {% include "partials/form_field.html" with field=form.name %}{% endcomment %}
+<label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+{{ field }}
+{% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+{% for error in field.errors %}<div class="field-error"><i class="bi bi-exclamation-circle-fill"></i><span>{{ error }}</span></div>{% endfor %}

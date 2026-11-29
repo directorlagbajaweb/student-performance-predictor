@@ -1,0 +1,47 @@
+{% extends "accounts/onboarding_base.html" %}
+
+{% block title %}Welcome, Students | Student Performance Predictor{% endblock %}
+
+{% block skip_url %}{% url 'student_signup' %}{% endblock %}
+
+{% block slides %}
+<section class="onboarding-slide is-active" data-slide aria-roledescription="slide" aria-label="1 of 4">
+  <div class="onboarding-icon"><i class="bi bi-mortarboard"></i></div>
+  <p class="onboarding-kicker">Welcome</p>
+  <h1 class="onboarding-title" tabindex="-1">See where your grades are heading, before the exams do.</h1>
+  <p class="onboarding-text">Get an early prediction of your final result and practical tips to improve it.</p>
+</section>
+
+<section class="onboarding-slide" data-slide aria-roledescription="slide" aria-label="2 of 4">
+  <div class="onboarding-icon"><i class="bi bi-gear-wide-connected"></i></div>
+  <p class="onboarding-kicker">How it works</p>
+  <h2 class="onboarding-title" tabindex="-1">Three simple steps</h2>
+  <ol class="onboarding-steps">
+    <li class="stagger-item" style="--i: 0"><span class="step-icon"><i class="bi bi-pencil-square"></i></span> Enter your details</li>
+    <li class="stagger-item" style="--i: 1"><span class="step-icon"><i class="bi bi-cpu"></i></span> The system analyses them</li>
+    <li class="stagger-item" style="--i: 2"><span class="step-icon"><i class="bi bi-bar-chart-line"></i></span> Get your predicted score, category and tips</li>
+  </ol>
+</section>
+
+<section class="onboarding-slide" data-slide aria-roledescription="slide" aria-label="3 of 4">
+  <div class="onboarding-icon"><i class="bi bi-clipboard-check"></i></div>
+  <p class="onboarding-kicker">What you'll need</p>
+  <h2 class="onboarding-title" tabindex="-1">Have these ready</h2>
+  <ul class="onboarding-checklist">
+    <li class="stagger-item" style="--i: 0"><i class="bi bi-person-badge"></i> Your matric number</li>
+    <li class="stagger-item" style="--i: 1"><i class="bi bi-journal-text"></i> Your test scores</li>
+    <li class="stagger-item" style="--i: 2"><i class="bi bi-calendar-x"></i> Number of classes missed</li>
+    <li class="stagger-item" style="--i: 3"><i class="bi bi-clock"></i> Your weekly study time</li>
+  </ul>
+</section>
+
+<section class="onboarding-slide" data-slide aria-roledescription="slide" aria-label="4 of 4">
+  <div class="onboarding-icon"><i class="bi bi-shield-lock"></i></div>
+  <p class="onboarding-kicker">Your privacy</p>
+  <h2 class="onboarding-title" tabindex="-1">Only you, your lecturers and the admin can see your data.</h2>
+  <p class="onboarding-text">Your details are used only to predict your performance and help you improve.</p>
+  <a href="{% url 'student_signup' %}" class="btn btn-primary btn-lg px-4 mt-2" data-final-cta>
+    <i class="bi bi-person-plus me-1"></i> Create my account
+  </a>
+</section>
+{% endblock %}

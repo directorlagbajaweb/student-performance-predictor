@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}User Management | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<a href="{% url 'admin_dashboard' %}" class="back-link"><i class="bi bi-arrow-left"></i> Admin dashboard</a>
+
+<div class="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+  <div>
+    <h1 class="h3"><i class="bi bi-people text-primary me-2"></i>User management</h1>
+    <p class="subtitle">Approve lecturers, activate or deactivate accounts, and add lecturers.</p>
+  </div>
+  <a href="#add-lecturer" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i> Add lecturer</a>
+</div>
+
+<!-- Filters -->
+<div class="card p-4 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label for="role" class="form-label">Role</label>
+      <select name="role" id="role" class="form-select">
+        <option value="">All roles</option>
+        {% for value, label in roles %}
+          <option value="{{ value }}" {% if selected.role == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label for="approved" class="form-label">Approved</label>
+      <select name="approved" id="approved" class="form-select">
+        <option value="">Any</option>
+        <option value="yes" {% if selected.approved == "yes" %}selected{% endif %}>Approved</option>
+        <option value="no" {% if selected.approved == "no" %}selected{% endif %}>Not approved</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label for="q" class="form-label">Search</label>
+      <input type="search" name="q" id="q" value="{{ selected.q }}" class="form-control" placeholder="Name, username or email">
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i> Apply</button>
+      <a href="{% url 'user_management' %}" class="btn btn-outline-secondary" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i><span class="visually-hidden">Reset</span></a>
+    </div>
+  </form>
+</div>
+
+<!-- Users table -->
+<div class="card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="section-title mb-0"><i class="bi bi-person-lines-fill"></i>Users</h2>
+    <span class="text-muted small">{{ page.paginator.count }} user{{ page.paginator.count|pluralize }}</span>
+  </div>
+  {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Approved</th>
+            <th>Active</th>
+            <th>Date joined</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in page.object_list %}
+            <tr class="{% if not u.is_active %}text-muted{% endif %}">
+              <td class="text-nowrap">{{ u.get_full_name|default:"–" }}{% if u == user %} <span class="badge bg-light text-dark border">You</span>{% endif %}</td>
+              <td>{{ u.username }}</td>
+              <td>{{ u.email|default:"–" }}</td>
+              <td>{{ u.get_role_display }}</td>
+              <td>{% if u.is_approved %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-warning text-dark">No</span>{% endif %}</td>
+              <td>{% if u.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+              <td class="text-nowrap">{{ u.date_joined|date:"j M Y" }}</td>
+              <td class="text-end text-nowrap">
+                {% if u.role == "LECTURER" and not u.is_approved %}
+                  <form method="post" action="{% url 'approve_lecturer' u.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>Approve</button>
+                  </form>
+                {% endif %}
+                {% if u != user %}
+                  <form method="post" action="{% url 'toggle_user_active' u.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    {% if u.is_active %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-slash-circle me-1"></i>Deactivate</button>
+                    {% else %}
+                      <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-check-circle me-1"></i>Activate</button>
+                    {% endif %}
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "partials/pagination.html" with page=page label="User pages" %}
+  {% else %}
+    {% include "partials/empty_state.html" with icon="search" message="No users match these filters." %}
+  {% endif %}
+</div>
+
+<!-- Add lecturer -->
+<div class="card p-4" id="add-lecturer">
+  <h2 class="section-title mb-1"><i class="bi bi-person-plus"></i>Add lecturer</h2>
+  <p class="text-muted small mb-3">Lecturers added here are approved automatically and can log in straight away.</p>
+
+  {% include "partials/form_errors.html" with form=form %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+      {% for field in form %}
+        <div class="col-md-6">
+          {% include "partials/form_field.html" with field=field %}
+        </div>
+      {% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary mt-4 px-4"><i class="bi bi-person-check me-1"></i> Create lecturer</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if form.errors %}
+<script>
+  document.getElementById("add-lecturer").scrollIntoView();
+</script>
+{% endif %}
+{% endblock %}

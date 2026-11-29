@@ -1,0 +1,36 @@
+{% extends "accounts/onboarding_base.html" %}
+
+{% block title %}Welcome, Lecturers | Student Performance Predictor{% endblock %}
+
+{% block skip_url %}{% url 'lecturer_signup' %}{% endblock %}
+
+{% block slides %}
+<section class="onboarding-slide is-active" data-slide aria-roledescription="slide" aria-label="1 of 3">
+  <div class="onboarding-icon"><i class="bi bi-person-workspace"></i></div>
+  <p class="onboarding-kicker">Welcome</p>
+  <h1 class="onboarding-title" tabindex="-1">Spot struggling students early, while there's still time to help.</h1>
+  <p class="onboarding-text">See every student's predicted result in one place, with the ones who need help listed first.</p>
+</section>
+
+<section class="onboarding-slide" data-slide aria-roledescription="slide" aria-label="2 of 3">
+  <div class="onboarding-icon"><i class="bi bi-tools"></i></div>
+  <p class="onboarding-kicker">What you can do</p>
+  <h2 class="onboarding-title" tabindex="-1">Everything you need to support your students</h2>
+  <ul class="onboarding-checklist">
+    <li class="stagger-item" style="--i: 0"><i class="bi bi-graph-up-arrow"></i> View predictions</li>
+    <li class="stagger-item" style="--i: 1"><i class="bi bi-funnel"></i> Filter at-risk students</li>
+    <li class="stagger-item" style="--i: 2"><i class="bi bi-pencil-square"></i> Update test scores</li>
+    <li class="stagger-item" style="--i: 3"><i class="bi bi-journal-check"></i> Enter final results</li>
+  </ul>
+</section>
+
+<section class="onboarding-slide" data-slide aria-roledescription="slide" aria-label="3 of 3">
+  <div class="onboarding-icon"><i class="bi bi-person-check"></i></div>
+  <p class="onboarding-kicker">Before you start</p>
+  <h2 class="onboarding-title" tabindex="-1">You'll need your staff ID.</h2>
+  <p class="onboarding-text">The admin approves your account before you can log in.</p>
+  <a href="{% url 'lecturer_signup' %}" class="btn btn-primary btn-lg px-4 mt-2" data-final-cta>
+    <i class="bi bi-person-plus me-1"></i> Create my account
+  </a>
+</section>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+  <div>
+    <h1 class="h3">Welcome, {{ user.get_full_name|default:user.username }}</h1>
+    <p class="subtitle">System overview</p>
+  </div>
+  <div class="d-flex flex-column flex-sm-row gap-2">
+    <a href="{% url 'user_management' %}" class="btn btn-outline-primary"><i class="bi bi-people me-1"></i> User management</a>
+    <a href="{% url 'model_management' %}" class="btn btn-outline-primary"><i class="bi bi-cpu me-1"></i> Model management</a>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="Students" value=summary.students icon="backpack" %}</div>
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="Lecturers" value=summary.lecturers icon="person-workspace" %}</div>
+  <div class="col-6 col-md">{% if summary.pending %}{% include "partials/stat_card.html" with label="Pending approvals" value=summary.pending icon="person-exclamation" tone="warning" %}{% else %}{% include "partials/stat_card.html" with label="Pending approvals" value=summary.pending icon="person-check" tone="secondary" %}{% endif %}</div>
+  <div class="col-6 col-md">{% include "partials/stat_card.html" with label="Predictions made" value=summary.predictions icon="graph-up-arrow" %}</div>
+  <div class="col-12 col-md">{% include "partials/stat_card.html" with label="At Risk + Fail" value=summary.at_risk_or_fail icon="exclamation-triangle" tone="danger" %}</div>
+</div>
+
+<div class="row g-4">
+  <!-- Category breakdown -->
+  <div class="col-lg-5">
+    <div class="card p-4 h-100">
+      <h2 class="section-title"><i class="bi bi-pie-chart"></i>Category breakdown</h2>
+      {% if has_students %}
+        <div class="chart-box">
+          <canvas id="categoryChart" aria-label="Doughnut chart of students by latest predicted category" role="img"></canvas>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="pie-chart" message="No students have signed up yet." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Average by department -->
+  <div class="col-lg-7">
+    <div class="card p-4 h-100">
+      <h2 class="section-title"><i class="bi bi-bar-chart"></i>Average predicted score by department</h2>
+      {% if has_department_data %}
+        <div class="chart-box">
+          <canvas id="departmentChart" aria-label="Bar chart of average predicted score by department" role="img"></canvas>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="bar-chart" message="No predictions yet. The chart appears once students have predictions." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Pending approvals -->
+  <div class="col-12">
+    <div class="card p-4">
+      <h2 class="section-title"><i class="bi bi-person-exclamation"></i>Pending lecturer approvals</h2>
+      {% if pending_lecturers %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Staff ID</th>
+                <th>Department</th>
+                <th>Signed up</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lecturer in pending_lecturers %}
+                <tr>
+                  <td class="text-nowrap">{{ lecturer.get_full_name|default:lecturer.username }}</td>
+                  <td>{{ lecturer.username }}</td>
+                  <td>{{ lecturer.email }}</td>
+                  <td>{{ lecturer.lecturer_profile.staff_id|default:"–" }}</td>
+                  <td>{{ lecturer.lecturer_profile.department|default:"–" }}</td>
+                  <td class="text-nowrap">{{ lecturer.date_joined|date:"j M Y" }}</td>
+                  <td class="text-end text-nowrap">
+                    <form method="post" action="{% url 'approve_lecturer' lecturer.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>Approve</button>
+                    </form>
+                    <a href="{% url 'reject_lecturer' lecturer.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg me-1"></i>Reject</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="check2-all" message="All caught up. No lecturers are waiting for approval." %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{{ category_data|json_script:"category-data" }}
+{{ department_data|json_script:"department-data" }}
+{% endblock %}
+
+{% block extra_js %}
+{% if has_students %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const categories = JSON.parse(document.getElementById("category-data").textContent);
+    new Chart(document.getElementById("categoryChart"), {
+      type: "doughnut",
+      data: {
+        labels: categories.labels,
+        datasets: [{
+          data: categories.counts,
+          backgroundColor: ["#198754", "#ffc107", "#dc3545", "#adb5bd"],
+          borderWidth: 2,
+        }],
+      },
+      options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } },
+    });
+
+    const departmentCanvas = document.getElementById("departmentChart");
+    if (departmentCanvas) {
+      const departments = JSON.parse(document.getElementById("department-data").textContent);
+      new Chart(departmentCanvas, {
+        type: "bar",
+        data: {
+          labels: departments.labels,
+          datasets: [{
+            label: "Average predicted score (%)",
+            data: departments.averages,
+            backgroundColor: "#1e3a8a",
+            borderRadius: 6,
+            maxBarThickness: 60,
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          scales: { y: { min: 0, max: 100, ticks: { callback: (value) => value + "%" } } },
+          plugins: { legend: { display: false } },
+        },
+      });
+    }
+  })();
+</script>
+{% endif %}
+{% endblock %}

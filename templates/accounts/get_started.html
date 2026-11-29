@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Get Started | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<div class="get-started py-lg-4">
+  <div class="text-center mb-4 mb-lg-5">
+    <h1 class="h2 mb-2">Welcome! How will you use the system?</h1>
+    <p class="text-muted mb-0">Choose your role to see a quick introduction before you sign up.</p>
+  </div>
+
+  <div class="row g-4 justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <a href="{% url 'get_started_student' %}" class="card role-card stagger-item" style="--i: 0">
+        <span class="role-icon"><i class="bi bi-backpack"></i></span>
+        <h2 class="h4 mb-2">I'm a Student</h2>
+        <p class="text-muted mb-4">See your predicted performance and how to improve</p>
+        <span class="role-cta">Continue as a student <i class="bi bi-arrow-right"></i></span>
+      </a>
+    </div>
+    <div class="col-md-6 col-lg-5">
+      <a href="{% url 'get_started_lecturer' %}" class="card role-card stagger-item" style="--i: 1">
+        <span class="role-icon"><i class="bi bi-person-workspace"></i></span>
+        <h2 class="h4 mb-2">I'm a Lecturer</h2>
+        <p class="text-muted mb-4">Identify at-risk students early and track their progress</p>
+        <span class="role-cta">Continue as a lecturer <i class="bi bi-arrow-right"></i></span>
+      </a>
+    </div>
+  </div>
+
+  <p class="text-center text-muted mt-4 mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+</div>
+{% endblock %}

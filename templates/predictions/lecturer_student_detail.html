@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}{{ profile.user.get_full_name|default:profile.user.username }} | Student Performance Predictor{% endblock %}
+
+{% block content %}
+<a href="{% url 'lecturer_dashboard' %}{% if back_query %}?{{ back_query }}{% endif %}" class="back-link">
+  <i class="bi bi-arrow-left"></i> Back to students
+</a>
+
+<div class="page-header">
+  <h1 class="h3">{{ profile.user.get_full_name|default:profile.user.username }}</h1>
+  <p class="subtitle"><i class="bi bi-person-badge me-1"></i>{{ profile.matric_number }} · {{ profile.department }} · {{ profile.get_level_display }}</p>
+</div>
+
+<div class="row g-4">
+  <!-- Latest prediction -->
+  <div class="col-lg-5">
+    <div class="card p-4 h-100">
+      <h2 class="card-title-sm mb-3"><i class="bi bi-bullseye me-1"></i> Latest prediction</h2>
+      {% if latest %}
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <div class="score-display">{{ latest.predicted_score|floatformat:1 }}%</div>
+          {% include "predictions/partials/category_badge.html" with category=latest.predicted_category extra_class="fs-5" %}
+        </div>
+        <dl class="row mt-3 mb-0">
+          <dt class="col-sm-5 text-muted fw-normal">Confidence</dt>
+          <dd class="col-sm-7">{{ latest.confidence|floatformat:1 }}%</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Predicted on</dt>
+          <dd class="col-sm-7 mb-0">{{ latest.created_at|date:"j M Y, H:i" }}</dd>
+        </dl>
+        <p class="small text-muted mt-3 mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>Pass</strong> = 60% and above · <strong>At Risk</strong> = 50–59% · <strong>Fail</strong> = below 50%
+        </p>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="graph-up-arrow" message="This student has no prediction yet. Updating their test scores will create one." %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Academic details -->
+  <div class="col-lg-7">
+    <div class="card p-4 h-100">
+      <h2 class="card-title-sm mb-3"><i class="bi bi-person-lines-fill me-1"></i> Academic details</h2>
+      <div class="row">
+        {% for label, value in details %}
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between border-bottom py-2 gap-3">
+              <span class="text-muted small">{{ label }}</span>
+              <strong class="small text-end">{{ value }}</strong>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {% if latest %}
+    {% include "predictions/partials/factor_cards.html" with strengths_title="Strengths" risks_empty="No major risk factors found." strengths_empty="No strengths identified yet." %}
+
+    <!-- History chart -->
+    <div class="col-12">
+      <div class="card p-4">
+        <h2 class="section-title"><i class="bi bi-graph-up"></i>Prediction history</h2>
+        <div class="chart-box">
+          <canvas id="historyChart" aria-label="Line chart of predicted score over time" role="img"></canvas>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Update test scores -->
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h2 class="section-title mb-1"><i class="bi bi-pencil-square"></i>Update test scores</h2>
+      <p class="text-muted small mb-3">Saving creates a new prediction.</p>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="scores">
+        {% include "partials/form_errors.html" with form=scores_form %}
+        <div class="row g-3">
+          {% for field in scores_form %}
+            <div class="col-sm-6">
+              {% include "partials/form_field.html" with field=field %}
+            </div>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-check2-circle me-1"></i> Save scores</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Enter final result -->
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h2 class="section-title mb-1"><i class="bi bi-journal-check"></i>Enter final result</h2>
+      <p class="text-muted small mb-3">If a result already exists for the session, it will be updated.</p>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="result">
+        {% include "partials/form_errors.html" with form=result_form %}
+        <div class="row g-3">
+          {% for field in result_form %}
+            <div class="col-sm-6">
+              {% include "partials/form_field.html" with field=field %}
+            </div>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-check2-circle me-1"></i> Save result</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Predicted vs actual -->
+  <div class="col-12">
+    <div class="card p-4">
+      <h2 class="section-title"><i class="bi bi-arrow-left-right"></i>Predicted vs actual</h2>
+      {% if comparisons %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Session</th>
+                <th class="text-end">Actual score</th>
+                <th class="text-end">Predicted score</th>
+                <th class="text-end">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in comparisons %}
+                <tr>
+                  <td>{{ row.session }}</td>
+                  <td class="text-end">{{ row.actual|floatformat:1 }}%</td>
+                  <td class="text-end">{% if row.predicted is not None %}{{ row.predicted|floatformat:1 }}%{% else %}<span class="text-muted">No prediction before this result</span>{% endif %}</td>
+                  <td class="text-end">
+                    {% if row.difference is not None %}
+                      <span class="{% if row.difference > 0 %}text-success{% elif row.difference < 0 %}text-danger{% endif %}">{% if row.difference > 0 %}+{% endif %}{{ row.difference|floatformat:1 }}</span>
+                    {% else %}<span class="text-muted">–</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Difference = actual − predicted, in percentage points.</p>
+      {% else %}
+        {% include "partials/empty_state.html" with icon="journal-x" message="No final results have been entered yet. Use the form above to add one." %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if latest %}{{ history_data|json_script:"history-data" }}{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if latest %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const history = JSON.parse(document.getElementById("history-data").textContent);
+    new Chart(document.getElementById("historyChart"), {
+      type: "line",
+      data: {
+        labels: history.labels,
+        datasets: [{
+          label: "Predicted score (%)",
+          data: history.scores,
+          borderColor: "#1e3a8a",
+          backgroundColor: "rgba(30, 58, 138, 0.1)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 4,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { y: { min: 0, max: 100, ticks: { callback: (value) => value + "%" } } },
+        plugins: { legend: { display: false } },
+      },
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

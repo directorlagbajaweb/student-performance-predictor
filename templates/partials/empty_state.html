@@ -1,0 +1,5 @@
+{% comment %}Friendly empty state. Usage: {% include "partials/empty_state.html" with icon="inbox" message="Nothing here yet." %}{% endcomment %}
+<div class="empty-state">
+  <i class="bi bi-{{ icon|default:'inbox' }}"></i>
+  <p>{{ message }}</p>
+</div>

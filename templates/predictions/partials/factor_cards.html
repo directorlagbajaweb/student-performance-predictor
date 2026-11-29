@@ -1,0 +1,45 @@
+{% comment %}
+"Areas to improve" and "Strengths" cards (two Bootstrap columns; place inside a .row).
+Context: risks, strengths
+Optional: strengths_title, risks_empty, strengths_empty
+{% endcomment %}
+    <!-- Areas to improve -->
+    <div class="col-lg-6">
+      <div class="card p-4 h-100" data-tour="risks">
+        <h2 class="section-title"><i class="bi bi-exclamation-triangle text-warning"></i>Areas to improve</h2>
+        {% if risks %}
+          <ul class="list-unstyled mb-0">
+            {% for factor in risks %}
+              <li class="d-flex gap-2 {% if not forloop.last %}mb-3{% endif %}">
+                <i class="bi bi-arrow-right-circle-fill text-warning mt-1"></i>
+                <div>
+                  <div class="fw-semibold">{{ factor.label }}</div>
+                  <div class="text-muted small">{{ factor.tip }}</div>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "partials/empty_state.html" with icon="emoji-smile" message=risks_empty|default:"No major risk factors found. Keep it up!" %}
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Strengths -->
+    <div class="col-lg-6">
+      <div class="card p-4 h-100" data-tour="strengths">
+        <h2 class="section-title"><i class="bi bi-star text-success"></i>{{ strengths_title|default:"Your strengths" }}</h2>
+        {% if strengths %}
+          <ul class="list-unstyled mb-0">
+            {% for factor in strengths %}
+              <li class="d-flex gap-2 {% if not forloop.last %}mb-2{% endif %}">
+                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                <span>{{ factor.label }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "partials/empty_state.html" with icon="star" message=strengths_empty|default:"Update your details as you improve to see your strengths here." %}
+        {% endif %}
+      </div>
+    </div>
