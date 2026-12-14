@@ -33,11 +33,27 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
-    if host.strip()
-]
+def env_list(name, default=''):
+    """Read a comma-separated environment variable as a list of non-empty strings."""
+    return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
+
+
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', 'localhost,127.0.0.1')
+
+# Full origins including the scheme, e.g. https://sppperformancepredictor.pythonanywhere.com
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
+
+# Production security (HTTPS only). PythonAnywhere's proxy terminates HTTPS and
+# tells Django the original scheme in the X-Forwarded-Proto header.
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # Tell browsers to use HTTPS only for this host. Start small (1 hour) and
+    # raise it in .env once the site is confirmed working over HTTPS.
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '3600'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 
 # Application definition
@@ -153,3 +169,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# The app never sends email, so the console backend is intentional and the
+# deploy check that asks for a production email backend does not apply.
+SILENCED_SYSTEM_CHECKS = ['mail.E001']

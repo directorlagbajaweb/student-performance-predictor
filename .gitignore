@@ -1,6 +1,13 @@
-venv/
+# Secrets and local environment
 .env
-db.sqlite3
-__pycache__/
+venv/
+
+# Generated files
 staticfiles/
+__pycache__/
+
+# Databases (all SQLite files)
 *.sqlite3
+
+# Note: ml/*.joblib, ml/model_info.json and data/student-por.csv are
+# deliberately NOT ignored; the app needs them.
