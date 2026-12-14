@@ -10,6 +10,7 @@ import pandas as pd
 from django.conf import settings
 from django.db import DatabaseError
 
+from .categories import AT_RISK_THRESHOLD, PASS_THRESHOLD, category_for_score
 from .models import Prediction, TrainingRun
 
 ML_DIR = settings.BASE_DIR / "ml"
@@ -19,10 +20,6 @@ MODEL_INFO_PATH = ML_DIR / "model_info.json"
 
 YES_NO_FIELDS = ["higher", "internet", "schoolsup", "famsup", "activities"]
 TOP_N_FACTORS = 3
-
-# Category bands for the predicted score (percentage).
-PASS_THRESHOLD = 60  # 60 and above = Pass
-AT_RISK_THRESHOLD = 50  # 50 to below 60 = At Risk; below 50 = Fail
 
 _models = None
 _lock = threading.Lock()
@@ -190,15 +187,6 @@ def get_factors(profile, models=None):
     risks.sort(key=sort_key, reverse=True)
     strengths.sort(key=sort_key, reverse=True)
     return risks[:TOP_N_FACTORS] + strengths[:TOP_N_FACTORS]
-
-
-def category_for_score(score):
-    """Map a predicted score (percentage) to its category band."""
-    if score >= PASS_THRESHOLD:
-        return Prediction.Category.PASS.value
-    if score >= AT_RISK_THRESHOLD:
-        return Prediction.Category.AT_RISK.value
-    return Prediction.Category.FAIL.value
 
 
 def make_prediction(profile):

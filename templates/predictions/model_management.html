@@ -25,6 +25,8 @@
           <dd class="col-sm-7">{{ card.regressor }}</dd>
           <dt class="col-sm-5 text-muted fw-normal">Accuracy</dt>
           <dd class="col-sm-7">{% if card.accuracy_pct is not None %}{{ card.accuracy_pct|floatformat:1 }}%{% else %}–{% endif %}</dd>
+          <dt class="col-sm-5 text-muted fw-normal">Risk F1 (regressor)</dt>
+          <dd class="col-sm-7">{% if card.risk_f1 is not None %}{{ card.risk_f1|floatformat:3 }}{% else %}–{% endif %}</dd>
           <dt class="col-sm-5 text-muted fw-normal">MAE</dt>
           <dd class="col-sm-7">{% if card.mae is not None %}{{ card.mae|floatformat:2 }} <span class="text-muted small">(0–20 scale)</span>{% else %}–{% endif %}</dd>
           <dt class="col-sm-5 text-muted fw-normal">R²</dt>
@@ -54,30 +56,55 @@
       {% if classifier_rows or regressor_rows %}
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-3">
-            <thead><tr><th>Classifier</th><th class="text-end">Accuracy</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Classifier</th>
+                <th class="text-end">Accuracy</th>
+                <th class="text-end">Risk F1</th>
+                <th class="text-end">Macro F1</th>
+                <th class="text-end">At Risk recall</th>
+                <th class="text-end">Fail recall</th>
+              </tr>
+            </thead>
             <tbody>
               {% for row in classifier_rows %}
                 <tr class="{% if row.is_best %}table-success fw-semibold{% endif %}">
                   <td>{{ row.name }}{% if row.is_best %} <span class="badge bg-success ms-1">Chosen</span>{% endif %}</td>
                   <td class="text-end">{{ row.accuracy_pct|floatformat:1 }}%</td>
+                  <td class="text-end">{{ row.risk_f1|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.macro_f1|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.at_risk_recall|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.fail_recall|floatformat:3 }}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
           <table class="table table-sm align-middle mb-0">
-            <thead><tr><th>Regressor</th><th class="text-end">MAE (0–20)</th><th class="text-end">R²</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Regressor</th>
+                <th class="text-end">MAE (0–20)</th>
+                <th class="text-end">R²</th>
+                <th class="text-end">Risk F1</th>
+                <th class="text-end">At Risk recall</th>
+                <th class="text-end">Fail recall</th>
+              </tr>
+            </thead>
             <tbody>
               {% for row in regressor_rows %}
                 <tr class="{% if row.is_best %}table-success fw-semibold{% endif %}">
                   <td>{{ row.name }}{% if row.is_best %} <span class="badge bg-success ms-1">Chosen</span>{% endif %}</td>
                   <td class="text-end">{{ row.mae|floatformat:3 }}</td>
                   <td class="text-end">{{ row.r2|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.risk_f1|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.at_risk_recall|floatformat:3 }}</td>
+                  <td class="text-end">{{ row.fail_recall|floatformat:3 }}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        <p class="small text-muted mt-2 mb-0">The classifier with the highest accuracy and the regressor with the lowest MAE are chosen.</p>
+        <p class="small text-muted mt-2 mb-0">Models are chosen for being best at catching At Risk and Fail students (Risk F1). Ties use higher accuracy for classifiers and lower MAE for regressors.</p>
       {% else %}
         {% include "partials/empty_state.html" with icon="table" message="No model results available yet." %}
       {% endif %}
@@ -210,6 +237,7 @@
                 <th>Trained by</th>
                 <th>Models</th>
                 <th class="text-end">Accuracy</th>
+                <th class="text-end">Risk F1</th>
                 <th class="text-end">MAE (0–20)</th>
                 <th class="text-end">R²</th>
                 <th class="text-end">Rows</th>
@@ -224,6 +252,7 @@
                   <td>{% if run.trained_by %}{{ run.trained_by.get_full_name|default:run.trained_by.username }}{% else %}–{% endif %}</td>
                   <td class="small">{{ run.classifier_name }}<br><span class="text-muted">{{ run.regressor_name }}</span></td>
                   <td class="text-end">{{ run.accuracy_pct|floatformat:1 }}%</td>
+                  <td class="text-end">{% if run.risk_f1 is not None %}{{ run.risk_f1|floatformat:3 }}{% else %}–{% endif %}</td>
                   <td class="text-end">{{ run.mae|floatformat:3 }}</td>
                   <td class="text-end">{{ run.r2|floatformat:3 }}</td>
                   <td class="text-end">{{ run.rows_used }}</td>

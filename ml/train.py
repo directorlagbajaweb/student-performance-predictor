@@ -30,13 +30,36 @@ def main():
     for category, count in result["category_counts"].items():
         print(f"  {category}: {count}")
 
-    print("\nClassification results (accuracy):")
+    print("\nClassification comparison:")
     for name, scores in info["classification_results"].items():
-        print(f"  {name}: {scores['accuracy']:.4f}")
+        print(
+            f"  {name}: Accuracy={scores['accuracy']:.4f}, "
+            f"Risk F1={scores['risk_f1']:.4f}, Macro F1={scores['macro_f1']:.4f}, "
+            f"At Risk recall={scores['at_risk_recall']:.4f}, "
+            f"Fail recall={scores['fail_recall']:.4f}"
+        )
 
-    print("\nRegression results:")
+    print("\nRegression comparison (category metrics use the score bands):")
     for name, scores in info["regression_results"].items():
-        print(f"  {name}: MAE={scores['mae']:.4f}, R2={scores['r2']:.4f}")
+        print(
+            f"  {name}: MAE={scores['mae']:.4f}, R2={scores['r2']:.4f}, "
+            f"Accuracy={scores['accuracy']:.4f}, Risk F1={scores['risk_f1']:.4f}, "
+            f"Macro F1={scores['macro_f1']:.4f}, "
+            f"At Risk recall={scores['at_risk_recall']:.4f}, "
+            f"Fail recall={scores['fail_recall']:.4f}"
+        )
+    chosen_classifier = info["classification_results"][info["best_classifier"]]
+    chosen_regressor = info["regression_results"][info["best_regressor"]]
+    print(
+        "\nChosen classifier: "
+        f"{info['best_classifier']} (highest Risk F1={chosen_classifier['risk_f1']:.4f}; "
+        f"accuracy={chosen_classifier['accuracy']:.4f} breaks ties)"
+    )
+    print(
+        "Chosen regressor: "
+        f"{info['best_regressor']} (highest banded Risk F1={chosen_regressor['risk_f1']:.4f}; "
+        f"MAE={chosen_regressor['mae']:.4f} breaks ties)"
+    )
 
     classifier_path = ML_DIR / "classifier.joblib"
     regressor_path = ML_DIR / "regressor.joblib"

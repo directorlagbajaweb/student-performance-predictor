@@ -185,6 +185,7 @@ class TrainingRun(models.Model):
     accuracy = models.FloatField()
     mae = models.FloatField()
     r2 = models.FloatField()
+    risk_f1 = models.FloatField(null=True, blank=True)
     rows_used = models.PositiveIntegerField()
     includes_real_results = models.BooleanField(default=False)
     is_active = models.BooleanField(default=False)

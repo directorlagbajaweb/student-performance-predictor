@@ -1,8 +1,13 @@
 from django.test import TestCase
+import io
+
+import joblib
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from accounts.models import User
 
+from .categories import category_for_score as shared_category_for_score
 from .models import ActualResult, LecturerProfile, Prediction, StudentProfile, TrainingRun
 from .services import (
     AT_RISK_THRESHOLD,
@@ -13,7 +18,8 @@ from .services import (
     get_models,
     make_prediction,
 )
-from .training import train_models
+from .training import FEATURES, fit_models, grade_to_category, load_base_dataset, train_models
+from .xgboost_classifier import EncodedXGBClassifier
 
 PASSWORD = "Str0ng-pass-123"
 
@@ -58,6 +64,76 @@ def expected_category(score):
     if score >= AT_RISK_THRESHOLD:
         return "At Risk"
     return "Fail"
+
+
+class ModelComparisonTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.result = fit_models(load_base_dataset())
+
+    def test_all_five_models_of_each_type_are_compared(self):
+        info = self.result["info"]
+        classifier_names = {
+            "Random Forest", "Decision Tree", "Logistic Regression", "SVM", "XGBoost"
+        }
+        regressor_names = {
+            "Random Forest", "Decision Tree", "Linear Regression", "SVM", "XGBoost"
+        }
+        self.assertEqual(set(info["classification_results"]), classifier_names)
+        self.assertEqual(set(info["regression_results"]), regressor_names)
+        classifier_metrics = {
+            "accuracy", "risk_f1", "macro_f1", "at_risk_recall", "fail_recall"
+        }
+        regressor_metrics = {
+            "mae", "r2", "accuracy", "risk_f1", "macro_f1",
+            "at_risk_recall", "fail_recall",
+        }
+        for metrics in info["classification_results"].values():
+            self.assertTrue(classifier_metrics.issubset(metrics))
+        for metrics in info["regression_results"].values():
+            self.assertTrue(regressor_metrics.issubset(metrics))
+
+    def test_classifier_is_chosen_by_risk_f1_then_accuracy(self):
+        results = self.result["info"]["classification_results"]
+        expected = max(
+            results, key=lambda name: (results[name]["risk_f1"], results[name]["accuracy"])
+        )
+        self.assertEqual(self.result["info"]["best_classifier"], expected)
+
+    def test_regressor_is_chosen_by_banded_risk_f1_then_lower_mae(self):
+        results = self.result["info"]["regression_results"]
+        expected = max(
+            results, key=lambda name: (results[name]["risk_f1"], -results[name]["mae"])
+        )
+        self.assertEqual(self.result["info"]["best_regressor"], expected)
+
+    def test_saved_xgboost_classifier_loads_and_returns_category_confidence(self):
+        data = load_base_dataset()
+        X = data[FEATURES]
+        y = data["G3"].apply(grade_to_category)
+        classifier = EncodedXGBClassifier(random_state=42).fit(X, y)
+
+        model_bytes = io.BytesIO()
+        joblib.dump(classifier, model_bytes)
+        model_bytes.seek(0)
+        loaded = joblib.load(model_bytes)
+
+        sample = X.iloc[:1]
+        predicted_category = loaded.predict(sample)[0]
+        probabilities = dict(zip(loaded.classes_, loaded.predict_proba(sample)[0]))
+        confidence = round(float(probabilities[predicted_category]) * 100, 1)
+        self.assertIn(predicted_category, {"Pass", "At Risk", "Fail"})
+        self.assertGreater(confidence, 0)
+        self.assertEqual(list(loaded.classes_), list(loaded.label_encoder_.classes_))
+
+    def test_training_categories_reuse_prediction_score_bands(self):
+        for score in (0, 49.9, 50, 59.9, 60, 100):
+            with self.subTest(score=score):
+                self.assertEqual(
+                    grade_to_category(score / 5),
+                    shared_category_for_score(score),
+                )
 
 
 class BuildFeaturesTests(TestCase):
@@ -207,6 +283,10 @@ class AdminTests(TestCase):
         self.assertTrue(first.classifier_file)
         self.assertTrue(first.regressor_file)
         self.assertEqual(first.model_info["best_classifier"], first.classifier_name)
+        self.assertEqual(
+            first.risk_f1,
+            first.model_info["regression_results"][first.regressor_name]["risk_f1"],
+        )
         self.assertEqual(get_models()["run_id"], first.pk)
 
         response = self.client.post(reverse("retrain_model"), follow=True)

@@ -9,14 +9,26 @@ import io
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LinearRegression, LogisticRegression
-from sklearn.metrics import accuracy_score, mean_absolute_error, r2_score
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    mean_absolute_error,
+    r2_score,
+    recall_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC, SVR
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from xgboost import XGBRegressor
+
+from .categories import category_for_score
+from .xgboost_classifier import EncodedXGBClassifier
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 BASE_DATASET_PATH = BASE_DIR / "data" / "student-por.csv"
@@ -59,11 +71,35 @@ class DatasetError(ValueError):
 
 
 def grade_to_category(g3):
-    if g3 >= 12:
-        return "Pass"
-    if g3 >= 10:
-        return "At Risk"
-    return "Fail"
+    return category_for_score(g3 * 5)
+
+
+def _category_metrics(actual, predicted):
+    return {
+        "accuracy": float(accuracy_score(actual, predicted)),
+        "risk_f1": float(
+            f1_score(
+                actual,
+                predicted,
+                labels=["At Risk", "Fail"],
+                average="macro",
+                zero_division=0,
+            )
+        ),
+        "macro_f1": float(f1_score(actual, predicted, average="macro", zero_division=0)),
+        "at_risk_recall": float(
+            recall_score(
+                actual, predicted, labels=["At Risk"], average="macro", zero_division=0
+            )
+        ),
+        "fail_recall": float(
+            recall_score(actual, predicted, labels=["Fail"], average="macro", zero_division=0)
+        ),
+    }
+
+
+def _rounded_metrics(metrics):
+    return {name: round(value, 4) for name, value in metrics.items()}
 
 
 def _describe_rows(index):
@@ -162,30 +198,49 @@ def fit_models(df):
         "Logistic Regression": make_pipeline(
             StandardScaler(), LogisticRegression(max_iter=1000)
         ),
+        "SVM": make_pipeline(
+            StandardScaler(), SVC(probability=True, random_state=RANDOM_STATE)
+        ),
+        "XGBoost": EncodedXGBClassifier(random_state=RANDOM_STATE),
     }
     classification_results = {}
+    classifier_selection = {}
     for name, model in classifiers.items():
         model.fit(X_train, yc_train)
-        accuracy = accuracy_score(yc_test, model.predict(X_test))
-        classification_results[name] = {"accuracy": round(float(accuracy), 4)}
+        metrics = _category_metrics(yc_test, model.predict(X_test))
+        classification_results[name] = _rounded_metrics(metrics)
+        classifier_selection[name] = (metrics["risk_f1"], metrics["accuracy"])
     best_classifier = max(
-        classification_results, key=lambda n: classification_results[n]["accuracy"]
+        classification_results, key=lambda name: classifier_selection[name]
     )
 
     regressors = {
         "Random Forest": RandomForestRegressor(random_state=RANDOM_STATE),
         "Decision Tree": DecisionTreeRegressor(max_depth=5, random_state=RANDOM_STATE),
         "Linear Regression": make_pipeline(StandardScaler(), LinearRegression()),
+        "SVM": make_pipeline(StandardScaler(), SVR()),
+        "XGBoost": XGBRegressor(random_state=RANDOM_STATE),
     }
     regression_results = {}
+    regressor_selection = {}
     for name, model in regressors.items():
         model.fit(X_train, yr_train)
         predictions = model.predict(X_test)
+        predicted_categories = [
+            category_for_score(round(float(np.clip(score * 5, 0, 100)), 1))
+            for score in predictions
+        ]
+        category_metrics = _category_metrics(yc_test, predicted_categories)
+        mae = float(mean_absolute_error(yr_test, predictions))
         regression_results[name] = {
-            "mae": round(float(mean_absolute_error(yr_test, predictions)), 4),
+            "mae": round(mae, 4),
             "r2": round(float(r2_score(yr_test, predictions)), 4),
+            **_rounded_metrics(category_metrics),
         }
-    best_regressor = min(regression_results, key=lambda n: regression_results[n]["mae"])
+        regressor_selection[name] = (category_metrics["risk_f1"], -mae)
+    best_regressor = max(
+        regression_results, key=lambda name: regressor_selection[name]
+    )
 
     feature_importance = sorted(
         (
@@ -280,6 +335,7 @@ def train_models(include_real_results=False, include_uploads=True, trained_by=No
         accuracy=info["classification_results"][best_classifier]["accuracy"],
         mae=info["regression_results"][best_regressor]["mae"],
         r2=info["regression_results"][best_regressor]["r2"],
+        risk_f1=info["regression_results"][best_regressor]["risk_f1"],
         rows_used=len(df),
         includes_real_results=real_rows > 0,
         is_active=True,

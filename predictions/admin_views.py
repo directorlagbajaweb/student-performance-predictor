@@ -226,6 +226,7 @@ def _initial_model_card():
         "accuracy": info.get("classification_results", {}).get(classifier, {}).get("accuracy"),
         "mae": info.get("regression_results", {}).get(regressor, {}).get("mae"),
         "r2": info.get("regression_results", {}).get(regressor, {}).get("r2"),
+        "risk_f1": info.get("regression_results", {}).get(regressor, {}).get("risk_f1"),
         "rows_used": info.get("rows_used"),
         "trained_on": datetime.fromtimestamp(
             MODEL_INFO_PATH.stat().st_mtime, tz=dt_timezone.utc
@@ -266,6 +267,7 @@ def model_management(request):
             "accuracy": active.accuracy,
             "mae": active.mae,
             "r2": active.r2,
+            "risk_f1": active.risk_f1,
             "rows_used": active.rows_used,
             "trained_on": active.created_at,
             "trained_by": active.trained_by,
@@ -283,6 +285,10 @@ def model_management(request):
         {
             "name": name,
             "accuracy_pct": scores.get("accuracy", 0) * 100,
+            "risk_f1": scores.get("risk_f1"),
+            "macro_f1": scores.get("macro_f1"),
+            "at_risk_recall": scores.get("at_risk_recall"),
+            "fail_recall": scores.get("fail_recall"),
             "is_best": name == best_classifier,
         }
         for name, scores in info.get("classification_results", {}).items()
@@ -292,6 +298,9 @@ def model_management(request):
             "name": name,
             "mae": scores.get("mae"),
             "r2": scores.get("r2"),
+            "risk_f1": scores.get("risk_f1"),
+            "at_risk_recall": scores.get("at_risk_recall"),
+            "fail_recall": scores.get("fail_recall"),
             "is_best": name == best_regressor,
         }
         for name, scores in info.get("regression_results", {}).items()
@@ -347,9 +356,11 @@ def retrain_model(request):
         messages.success(
             request,
             f"Model retrained on {run.rows_used} rows and is now active. "
-            f"Accuracy: {run.accuracy:.1%} ({run.classifier_name}). "
-            f"MAE: {run.mae:.2f} on the 0–20 scale, about {run.mae * 5:.1f} percentage points "
-            f"({run.regressor_name}).",
+            "Models are chosen for being best at catching At Risk and Fail students (Risk F1); "
+            "ties use higher accuracy for the classifier and lower MAE for the regressor. "
+            f"Classifier: {run.classifier_name} (accuracy {run.accuracy:.1%}). "
+            f"Regressor: {run.regressor_name} (Risk F1 {run.risk_f1:.3f}; "
+            f"MAE {run.mae:.2f} on the 0–20 scale, about {run.mae * 5:.1f} percentage points).",
         )
     return redirect("model_management")
 

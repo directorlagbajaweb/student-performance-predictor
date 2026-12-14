@@ -17,30 +17,89 @@
     "health"
   ],
   "best_classifier": "Random Forest",
-  "best_regressor": "Linear Regression",
+  "best_regressor": "XGBoost",
   "classification_results": {
     "Random Forest": {
-      "accuracy": 0.8538
+      "accuracy": 0.8538,
+      "risk_f1": 0.7665,
+      "macro_f1": 0.8221,
+      "at_risk_recall": 0.8,
+      "fail_recall": 0.8
     },
     "Decision Tree": {
-      "accuracy": 0.8
+      "accuracy": 0.8,
+      "risk_f1": 0.6881,
+      "macro_f1": 0.7566,
+      "at_risk_recall": 0.725,
+      "fail_recall": 0.6
     },
     "Logistic Regression": {
-      "accuracy": 0.8154
+      "accuracy": 0.8154,
+      "risk_f1": 0.6876,
+      "macro_f1": 0.7657,
+      "at_risk_recall": 0.675,
+      "fail_recall": 0.7
+    },
+    "SVM": {
+      "accuracy": 0.7692,
+      "risk_f1": 0.6111,
+      "macro_f1": 0.7059,
+      "at_risk_recall": 0.75,
+      "fail_recall": 0.5
+    },
+    "XGBoost": {
+      "accuracy": 0.8462,
+      "risk_f1": 0.7269,
+      "macro_f1": 0.8006,
+      "at_risk_recall": 0.775,
+      "fail_recall": 0.75
     }
   },
   "regression_results": {
     "Random Forest": {
       "mae": 0.8222,
-      "r2": 0.8158
+      "r2": 0.8158,
+      "accuracy": 0.8077,
+      "risk_f1": 0.6838,
+      "macro_f1": 0.7663,
+      "at_risk_recall": 0.65,
+      "fail_recall": 0.9
     },
     "Decision Tree": {
       "mae": 0.8903,
-      "r2": 0.7483
+      "r2": 0.7483,
+      "accuracy": 0.7923,
+      "risk_f1": 0.6599,
+      "macro_f1": 0.7476,
+      "at_risk_recall": 0.675,
+      "fail_recall": 0.8
     },
     "Linear Regression": {
       "mae": 0.7387,
-      "r2": 0.8619
+      "r2": 0.8619,
+      "accuracy": 0.7692,
+      "risk_f1": 0.6419,
+      "macro_f1": 0.73,
+      "at_risk_recall": 0.575,
+      "fail_recall": 0.95
+    },
+    "SVM": {
+      "mae": 0.8905,
+      "r2": 0.7082,
+      "accuracy": 0.7769,
+      "risk_f1": 0.6694,
+      "macro_f1": 0.7437,
+      "at_risk_recall": 0.625,
+      "fail_recall": 0.9
+    },
+    "XGBoost": {
+      "mae": 0.9075,
+      "r2": 0.7677,
+      "accuracy": 0.8154,
+      "risk_f1": 0.7173,
+      "macro_f1": 0.7836,
+      "at_risk_recall": 0.7,
+      "fail_recall": 0.9
     }
   },
   "feature_importance": [
@@ -104,5 +163,6 @@
       "feature": "schoolsup",
       "importance": 0.0111
     }
-  ]
+  ],
+  "rows_used": 649
 }
